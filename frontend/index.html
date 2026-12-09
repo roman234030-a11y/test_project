@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Мини-магазин</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; }
+        .product { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+        .product h3 { margin: 0 0 8px; }
+        .price { color: #2a7; font-weight: bold; }
+        button { padding: 6px 14px; cursor: pointer; }
+        #orders { margin-top: 32px; }
+        .order { background: #f6f6f6; padding: 10px; border-radius: 6px; margin-bottom: 8px; font-size: 14px; }
+        .error { color: #c00; }
+    </style>
+</head>
+<body>
+    <h1>Мини-магазин</h1>
+    <div id="products">Загрузка товаров...</div>
+
+    <div id="orders">
+        <h2>Мои заказы</h2>
+        <div id="orders-list">Пока пусто</div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:8000/api";
+
+        async function loadProducts() {
+            const container = document.getElementById("products");
+            try {
+                const res = await fetch(`${API_URL}/products`);
+                const products = await res.json();
+                container.innerHTML = "";
+                products.forEach(p => {
+                    const div = document.createElement("div");
+                    div.className = "product";
+                    div.innerHTML = `
+                        <h3>${p.name}</h3>
+                        <p>${p.description}</p>
+                        <p class="price">${p.price} ₽</p>
+                        <button onclick="buy(${p.id})">Купить</button>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (e) {
+                container.innerHTML = `<p class="error">Не удалось загрузить товары. Product Service запущен на 8001?</p>`;
+            }
+        }
+
+        async function buy(productId) {
+            try {
+                const res = await fetch(`${API_URL}/orders`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ product_id: productId, quantity: 1 })
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    alert("Ошибка: " + (err.detail || res.status));
+                    return;
+                }
+                const order = await res.json();
+                alert(`Заказ создан! Сумма: ${order.total_price} ₽`);
+                loadOrders();
+            } catch (e) {
+                alert("Не удалось создать заказ. Order Service запущен на 8002?");
+            }
+        }
+
+        async function loadOrders() {
+            const list = document.getElementById("orders-list");
+            try {
+                const res = await fetch(`${API_URL}/orders`);
+                const orders = await res.json();
+                if (orders.length === 0) {
+                    list.textContent = "Пока пусто";
+                    return;
+                }
+                list.innerHTML = orders.map(o =>
+                    `<div class="order">Заказ #${o.id}: товар ${o.product_id}, ${o.quantity} шт., сумма ${o.total_price} ₽</div>`
+                ).join("");
+            } catch (e) {
+                list.innerHTML = `<p class="error">Не удалось загрузить заказы.</p>`;
+            }
+        }
+
+        loadProducts();
+        loadOrders();
+    </script>
+</body>
+</html>
