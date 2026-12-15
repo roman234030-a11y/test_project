@@ -18,7 +18,7 @@ def build_artifact() -> Path:
     BUILD_DIR.mkdir(exist_ok=True)
     artifact = BUILD_DIR / f"{PROJECT_NAME}-{VERSION}.tar.gz"
     with tarfile.open(artifact, "w:gz") as tar:
-        for folder in ["frontend", "gateway", "order-service", "product-service", "notification-service"]:
+        for folder in ["frontend", "gateway", "order_service", "product_service", "notification_service"]:
             tar.add(folder)
         tar.add("docker-compose.yml")
     return artifact
