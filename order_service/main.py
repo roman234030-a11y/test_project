@@ -1,20 +1,19 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from datetime import datetime
-import httpx
 import os
+from datetime import datetime
+
+import httpx
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 app = FastAPI(title="Order Service")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],       # для учебного проекта ок
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
 
 # Пока заказы храним в памяти
 ORDERS = []
@@ -39,8 +38,8 @@ def create_order(req: OrderRequest):
     # РЕАЛЬНЫЙ запрос к Product Service
     try:
         response = httpx.get(f"{PRODUCT_SERVICE_URL}/products/{req.product_id}", timeout=5.0)
-    except httpx.RequestError:
-        raise HTTPException(status_code=503, detail="Product Service недоступен")
+    except httpx.RequestError as err:
+        raise HTTPException(status_code=503, detail="Product Service недоступен") from err
 
     if response.status_code == 404:
         raise HTTPException(status_code=404, detail="Товар не найден")

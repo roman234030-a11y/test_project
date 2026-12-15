@@ -5,7 +5,7 @@ app = FastAPI(title="Product Service")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],       # для учебного проекта ок
+    allow_origins=["*"],  # для учебного проекта ок
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -17,9 +17,11 @@ PRODUCTS = [
     {"id": 2, "name": "Товар 2", "price": 250.0, "description": "Описание второго товара"},
 ]
 
+
 @app.get("/products")
 def get_products():
     return PRODUCTS
+
 
 @app.get("/products/{product_id}")
 def get_product(product_id: int):

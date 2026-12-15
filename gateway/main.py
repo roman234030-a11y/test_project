@@ -1,8 +1,9 @@
 import os
+
 import httpx
-from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import Response
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 
 app = FastAPI(title="API Gateway")
 
@@ -34,13 +35,17 @@ async def proxy(request: Request, target_url: str) -> Response:
                 content=body,
                 headers=headers,
             )
-    except httpx.RequestError:
-        raise HTTPException(status_code=503, detail=f"Сервис недоступен: {target_url}")
+    except httpx.RequestError as err:
+        raise HTTPException(status_code=503, detail=f"Сервис недоступен: {target_url}") from err
 
     return Response(
         content=resp.content,
         status_code=resp.status_code,
-        headers={k: v for k, v in resp.headers.items() if k.lower() not in ("content-length", "transfer-encoding")},
+        headers={
+            k: v
+            for k, v in resp.headers.items()
+            if k.lower() not in ("content-length", "transfer-encoding")
+        },
         media_type=resp.headers.get("content-type"),
     )
 
