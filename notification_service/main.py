@@ -7,37 +7,50 @@ import time
 import pika
 
 RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "localhost")
+RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
+RABBITMQ_USER = os.getenv("RABBITMQ_USER", "guest")
+RABBITMQ_PASS = os.getenv("RABBITMQ_PASS", "guest")
 
 
 def start_notification_service():
-    # Задержка, чтобы RabbitMQ успел стартовать
     time.sleep(5)
 
     while True:
         try:
             print("[Notification] Подключение к RabbitMQ...")
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=RABBITMQ_HOST))
+            credentials = pika.PlainCredentials(RABBITMQ_USER, RABBITMQ_PASS)
+            connection = pika.BlockingConnection(
+                pika.ConnectionParameters(
+                    host=RABBITMQ_HOST,
+                    port=RABBITMQ_PORT,
+                    credentials=credentials,
+                )
+            )
             channel = connection.channel()
 
-            # 1. Объявляем биржи
-            channel.exchange_declare(exchange="order.fanout", exchange_type="fanout", durable=True)
             channel.exchange_declare(
-                exchange="inventory.direct", exchange_type="direct", durable=True
+                exchange="order.fanout", exchange_type="fanout", durable=True
+            )
+            channel.exchange_declare(
+                exchange="inventory.direct",
+                exchange_type="direct",
+                durable=True,
             )
 
-            # 2. Очередь аналитики (слушает все заказы)
             channel.queue_declare(queue="analytics.raw.queue", durable=True)
-            channel.queue_bind(exchange="order.fanout", queue="analytics.raw.queue")
+            channel.queue_bind(
+                exchange="order.fanout", queue="analytics.raw.queue"
+            )
 
-            # 3. Очередь успешных уведомлений
-            channel.queue_declare(queue="notification.success.queue", durable=True)
+            channel.queue_declare(
+                queue="notification.success.queue", durable=True
+            )
             channel.queue_bind(
                 exchange="inventory.direct",
                 queue="notification.success.queue",
                 routing_key="stock.available",
             )
 
-            # 4. Очередь неудачных уведомлений
             channel.queue_declare(queue="notification.fail.queue", durable=True)
             channel.queue_bind(
                 exchange="inventory.direct",
@@ -45,9 +58,6 @@ def start_notification_service():
                 routing_key="stock.out_of_stock",
             )
 
-            # ==========================================
-            # CALLBACK-ФУНКЦИИ ДЛЯ ОЧЕРЕДЕЙ
-            # ==========================================
             def callback_analytics(ch, method, properties, body):
                 try:
                     data = json.loads(body)
@@ -59,7 +69,9 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Analytics] Ошибка: {e}")
-                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                    ch.basic_nack(
+                        delivery_tag=method.delivery_tag, requeue=False
+                    )
 
             def callback_success(ch, method, properties, body):
                 try:
@@ -71,7 +83,9 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Notification] Ошибка: {e}")
-                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                    ch.basic_nack(
+                        delivery_tag=method.delivery_tag, requeue=False
+                    )
 
             def callback_fail(ch, method, properties, body):
                 try:
@@ -83,12 +97,12 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Notification] Ошибка: {e}")
-                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                    ch.basic_nack(
+                        delivery_tag=method.delivery_tag, requeue=False
+                    )
 
-            # Настраиваем справедливое распределение
             channel.basic_qos(prefetch_count=1)
 
-            # Подписываемся на все три очереди
             channel.basic_consume(
                 queue="analytics.raw.queue",
                 on_message_callback=callback_analytics,
@@ -102,11 +116,13 @@ def start_notification_service():
                 on_message_callback=callback_fail,
             )
 
-            # ==========================================
-            # GRACEFUL SHUTDOWN (Мягкая остановка)
-            # ==========================================
-            def graceful_shutdown(signum, frame, ch=channel, conn=connection):
-                print("\n[Notification] Получен сигнал остановки. Завершаем работу...")
+            def graceful_shutdown(
+                signum, frame, ch=channel, conn=connection
+            ):
+                print(
+                    "\n[Notification] Получен сигнал остановки. "
+                    "Завершаем работу..."
+                )
                 ch.stop_consuming()
                 conn.close()
                 sys.exit(0)
@@ -114,11 +130,16 @@ def start_notification_service():
             signal.signal(signal.SIGINT, graceful_shutdown)
             signal.signal(signal.SIGTERM, graceful_shutdown)
 
-            print("[Notification] Ожидание сообщений во всех очередях...")
+            print(
+                "[Notification] Ожидание сообщений во всех очередях..."
+            )
             channel.start_consuming()
 
         except pika.exceptions.AMQPConnectionError:
-            print("[Notification] Нет связи с RabbitMQ. Повтор через 5 секунд...")
+            print(
+                "[Notification] Нет связи с RabbitMQ. "
+                "Повтор через 5 секунд..."
+            )
             time.sleep(5)
 
 

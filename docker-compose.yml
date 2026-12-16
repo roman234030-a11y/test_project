@@ -1,6 +1,6 @@
 services:
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:3.12-management
     container_name: rabbitmq
     ports:
       - "5672:5672"
@@ -15,31 +15,43 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - microservices_net
 
   product-service:
-    build: ./product_service          # <-- путь к папке с подчёркиванием
+    build: ./product_service
     container_name: product-service
     ports:
       - "8001:8001"
     environment:
       - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
     depends_on:
       rabbitmq:
         condition: service_healthy
+    networks:
+      - microservices_net
 
   order-service:
-    build: ./order_service            # <-- путь к папке с подчёркиванием
+    build: ./order_service
     container_name: order-service
     ports:
       - "8002:8002"
     environment:
       - PRODUCT_SERVICE_URL=http://product-service:8001
       - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
     depends_on:
       rabbitmq:
         condition: service_healthy
-      product-service:                # <-- имя сервиса с дефисом
+      product-service:
         condition: service_started
+    networks:
+      - microservices_net
 
   gateway:
     build: ./gateway
@@ -50,17 +62,28 @@ services:
       - PRODUCT_SERVICE_URL=http://product-service:8001
       - ORDER_SERVICE_URL=http://order-service:8002
     depends_on:
-      - product-service               # <-- имя сервиса с дефисом
-      - order-service                 # <-- имя сервиса с дефисом
+      - product-service
+      - order-service
+    networks:
+      - microservices_net
 
   notification-service:
-    build: ./notification_service     # <-- путь к папке с подчёркиванием
+    build: ./notification_service
     container_name: notification-service
     environment:
       - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASS=guest
     depends_on:
       rabbitmq:
         condition: service_healthy
+    networks:
+      - microservices_net
 
 volumes:
   rabbitmq_data:
+
+networks:
+  microservices_net:
+    driver: bridge
