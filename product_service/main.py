@@ -68,6 +68,7 @@ def start_rabbitmq_consumer():
             )
             channel = connection.channel()
 
+            # 1. Основные биржи
             channel.exchange_declare(
                 exchange="order.fanout", exchange_type="fanout", durable=True
             )
@@ -77,7 +78,31 @@ def start_rabbitmq_consumer():
                 durable=True,
             )
 
-            channel.queue_declare(queue="inventory.queue", durable=True)
+            # 2. DLX — «запасной выход» для отравленных сообщений
+            channel.exchange_declare(
+                exchange="inventory.dlx",
+                exchange_type="direct",
+                durable=True,
+            )
+            channel.queue_declare(
+                queue="inventory.dead.queue",
+                durable=True,
+            )
+            channel.queue_bind(
+                exchange="inventory.dlx",
+                queue="inventory.dead.queue",
+                routing_key="dead",
+            )
+
+            # 3. Основная очередь с привязкой к DLX
+            channel.queue_declare(
+                queue="inventory.queue",
+                durable=True,
+                arguments={
+                    "x-dead-letter-exchange": "inventory.dlx",
+                    "x-dead-letter-routing-key": "dead",
+                },
+            )
             channel.queue_bind(
                 exchange="order.fanout", queue="inventory.queue"
             )
@@ -118,9 +143,14 @@ def start_rabbitmq_consumer():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
 
                 except Exception as e:
-                    print(f"[Inventory] Ошибка обработки: {e}")
+                    print(
+                        f"[Inventory] Ошибка обработки сообщения: {e}. "
+                        "Сообщение отправляется в DLX."
+                    )
+                    # requeue=False: не возвращаем в inventory.queue,
+                    # а отправляем в inventory.dlx → inventory.dead.queue
                     ch.basic_nack(
-                        delivery_tag=method.delivery_tag, requeue=True
+                        delivery_tag=method.delivery_tag, requeue=False
                     )
 
             channel.basic_consume(
