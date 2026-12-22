@@ -20,7 +20,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # корень test_project
@@ -80,7 +80,7 @@ def append_release_log(mode: str, version: str, entries: list[dict]) -> None:
     """Дописывает запись о релизе в release_log.md."""
     lines = [
         f"\n## rabbitmq-shop v{version} — контейнерный релиз ({mode})\n",
-        f"- **Дата:** {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S UTC}\n",
+        f"- **Дата:** {datetime.now(UTC):%Y-%m-%d %H:%M:%S UTC}\n",
     ]
     for e in entries:
         lines.append(f"- **Образ:** `{e['ref']}`\n")
@@ -108,13 +108,15 @@ def simulate_push(all_refs: dict[str, list[str]], version: str) -> None:
                 "file": tar.name,
                 "size_bytes": tar.stat().st_size,
                 "sha256_of_tar": sha256_of(tar),
-                "saved_at": datetime.now(timezone.utc).isoformat(),
+                "saved_at": datetime.now(UTC).isoformat(),
             }
             index[tag] = entry
             entries.append(entry)
             log.info(
                 "Партия '%s' на складе: %s (%.1f МБ)",
-                tag, tar.name, entry["size_bytes"] / 1e6,
+                tag,
+                tar.name,
+                entry["size_bytes"] / 1e6,
             )
         index_file.write_text(json.dumps(index, indent=2, ensure_ascii=False))
     append_release_log("имитация", version, entries)
@@ -135,7 +137,7 @@ def real_push(all_refs: dict[str, list[str]], args: argparse.Namespace, version:
         input_text=token + "\n",
     )
     entries = []
-    for name, refs in all_refs.items():
+    for _name, refs in all_refs.items():
         for ref in refs:
             run(["docker", "push", ref])
             entries.append({"ref": ref})
