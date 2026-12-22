@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rabbitmq-shop"
-version = "0.1.0"
+version = "0.1.0"  # единый источник правды; при релизе поднять до 0.2.0
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110.0",
@@ -20,9 +20,15 @@ dev = [
     "pytest-cov>=5.0",
 ]
 
+# Пакеты с подчёркиванием — как папки на диске
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["gateway*", "product-service*", "order-service*", "notification-service*"]
+include = [
+    "gateway*",
+    "product_service*",
+    "order_service*",
+    "notification_service*",
+]
 exclude = ["frontend*", "tests*", "dist*", "scripts*"]
 
 [tool.ruff]
