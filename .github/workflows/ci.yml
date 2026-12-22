@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ "main", "master", "feature/**", "docker" ]
+    branches: ["main", "master", "feature/**", "docker"]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
 
 permissions:
   contents: read
@@ -14,21 +14,19 @@ jobs:
     name: Lint (ruff)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install ruff
         run: pip install ruff
 
-      - name: Run ruff check
+      - name: Ruff check
         run: ruff check .
 
-      - name: Run ruff format check
+      - name: Ruff format check
         run: ruff format --check .
 
   test:
@@ -36,15 +34,11 @@ jobs:
     needs: lint
     runs-on: ubuntu-latest
     env:
-      # Важно: добавляем корень репозитория в PYTHONPATH,
-      # чтобы тесты видели пакеты product_service, order_service и т.д.
       PYTHONPATH: ${{ github.workspace }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
@@ -53,7 +47,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest pytest-cov fastapi uvicorn pika httpx
 
-      - name: Run pytest
+      - name: Pytest
         run: pytest tests/ -v --junitxml=junit.xml --cov=. --cov-report=term
 
       - name: Upload test reports
@@ -64,15 +58,44 @@ jobs:
           path: junit.xml
 
   docker-build:
-    name: Build Docker images
+    name: Build (Docker Compose)
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker images
+      - name: Build images
         run: docker compose build
+
+  container-smoke:
+    name: Container smoke test
+    needs: docker-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start stack
+        run: docker compose up -d --build
+
+      - name: Wait and check health
+        run: |
+          for i in $(seq 1 30); do
+            sleep 2
+            if curl -fsS http://localhost:8000/health; then
+              echo "Gateway is up"
+              exit 0
+            fi
+          done
+          echo "Services failed to start"
+          docker compose logs
+          exit 1
+
+      - name: Check product service
+        run: curl -fsS http://localhost:8001/products
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
