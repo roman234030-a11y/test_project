@@ -69,9 +69,7 @@ def start_rabbitmq_consumer():
             channel = connection.channel()
 
             # 1. Основные биржи
-            channel.exchange_declare(
-                exchange="order.fanout", exchange_type="fanout", durable=True
-            )
+            channel.exchange_declare(exchange="order.fanout", exchange_type="fanout", durable=True)
             channel.exchange_declare(
                 exchange="inventory.direct",
                 exchange_type="direct",
@@ -103,9 +101,7 @@ def start_rabbitmq_consumer():
                     "x-dead-letter-routing-key": "dead",
                 },
             )
-            channel.queue_bind(
-                exchange="order.fanout", queue="inventory.queue"
-            )
+            channel.queue_bind(exchange="order.fanout", queue="inventory.queue")
 
             channel.basic_qos(prefetch_count=1)
 
@@ -135,10 +131,7 @@ def start_rabbitmq_consumer():
                         body=json.dumps(result_msg),
                         properties=pika.BasicProperties(delivery_mode=2),
                     )
-                    print(
-                        f"[Inventory] Отправлен результат: {result_msg} "
-                        f"с ключом {routing_key}"
-                    )
+                    print(f"[Inventory] Отправлен результат: {result_msg} с ключом {routing_key}")
 
                     ch.basic_ack(delivery_tag=method.delivery_tag)
 
@@ -149,20 +142,14 @@ def start_rabbitmq_consumer():
                     )
                     # requeue=False: не возвращаем в inventory.queue,
                     # а отправляем в inventory.dlx → inventory.dead.queue
-                    ch.basic_nack(
-                        delivery_tag=method.delivery_tag, requeue=False
-                    )
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
-            channel.basic_consume(
-                queue="inventory.queue", on_message_callback=callback
-            )
+            channel.basic_consume(queue="inventory.queue", on_message_callback=callback)
             print("[Inventory] Ожидание сообщений из inventory.queue...")
             channel.start_consuming()
 
         except pika.exceptions.AMQPConnectionError:
-            print(
-                "[Inventory] Нет связи с RabbitMQ. Повтор через 5 секунд..."
-            )
+            print("[Inventory] Нет связи с RabbitMQ. Повтор через 5 секунд...")
             time.sleep(5)
 
 

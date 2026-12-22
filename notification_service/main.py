@@ -28,9 +28,7 @@ def start_notification_service():
             )
             channel = connection.channel()
 
-            channel.exchange_declare(
-                exchange="order.fanout", exchange_type="fanout", durable=True
-            )
+            channel.exchange_declare(exchange="order.fanout", exchange_type="fanout", durable=True)
             channel.exchange_declare(
                 exchange="inventory.direct",
                 exchange_type="direct",
@@ -38,13 +36,9 @@ def start_notification_service():
             )
 
             channel.queue_declare(queue="analytics.raw.queue", durable=True)
-            channel.queue_bind(
-                exchange="order.fanout", queue="analytics.raw.queue"
-            )
+            channel.queue_bind(exchange="order.fanout", queue="analytics.raw.queue")
 
-            channel.queue_declare(
-                queue="notification.success.queue", durable=True
-            )
+            channel.queue_declare(queue="notification.success.queue", durable=True)
             channel.queue_bind(
                 exchange="inventory.direct",
                 queue="notification.success.queue",
@@ -69,9 +63,7 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Analytics] Ошибка: {e}")
-                    ch.basic_nack(
-                        delivery_tag=method.delivery_tag, requeue=False
-                    )
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
             def callback_success(ch, method, properties, body):
                 try:
@@ -83,9 +75,7 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Notification] Ошибка: {e}")
-                    ch.basic_nack(
-                        delivery_tag=method.delivery_tag, requeue=False
-                    )
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
             def callback_fail(ch, method, properties, body):
                 try:
@@ -97,9 +87,7 @@ def start_notification_service():
                     ch.basic_ack(delivery_tag=method.delivery_tag)
                 except Exception as e:
                     print(f"[Notification] Ошибка: {e}")
-                    ch.basic_nack(
-                        delivery_tag=method.delivery_tag, requeue=False
-                    )
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
             channel.basic_qos(prefetch_count=1)
 
@@ -116,13 +104,8 @@ def start_notification_service():
                 on_message_callback=callback_fail,
             )
 
-            def graceful_shutdown(
-                signum, frame, ch=channel, conn=connection
-            ):
-                print(
-                    "\n[Notification] Получен сигнал остановки. "
-                    "Завершаем работу..."
-                )
+            def graceful_shutdown(signum, frame, ch=channel, conn=connection):
+                print("\n[Notification] Получен сигнал остановки. Завершаем работу...")
                 ch.stop_consuming()
                 conn.close()
                 sys.exit(0)
@@ -130,16 +113,11 @@ def start_notification_service():
             signal.signal(signal.SIGINT, graceful_shutdown)
             signal.signal(signal.SIGTERM, graceful_shutdown)
 
-            print(
-                "[Notification] Ожидание сообщений во всех очередях..."
-            )
+            print("[Notification] Ожидание сообщений во всех очередях...")
             channel.start_consuming()
 
         except pika.exceptions.AMQPConnectionError:
-            print(
-                "[Notification] Нет связи с RabbitMQ. "
-                "Повтор через 5 секунд..."
-            )
+            print("[Notification] Нет связи с RabbitMQ. Повтор через 5 секунд...")
             time.sleep(5)
 
 

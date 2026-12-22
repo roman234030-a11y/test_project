@@ -36,18 +36,12 @@ def create_order(req: OrderRequest):
     global _next_id
 
     if req.quantity <= 0:
-        raise HTTPException(
-            status_code=400, detail="Количество должно быть больше нуля"
-        )
+        raise HTTPException(status_code=400, detail="Количество должно быть больше нуля")
 
     try:
-        response = httpx.get(
-            f"{PRODUCT_SERVICE_URL}/products/{req.product_id}", timeout=5.0
-        )
+        response = httpx.get(f"{PRODUCT_SERVICE_URL}/products/{req.product_id}", timeout=5.0)
     except httpx.RequestError as err:
-        raise HTTPException(
-            status_code=503, detail="Product Service недоступен"
-        ) from err
+        raise HTTPException(status_code=503, detail="Product Service недоступен") from err
 
     if response.status_code == 404:
         raise HTTPException(status_code=404, detail="Товар не найден")
@@ -76,9 +70,7 @@ def create_order(req: OrderRequest):
             )
         )
         channel = connection.channel()
-        channel.exchange_declare(
-            exchange="order.fanout", exchange_type="fanout", durable=True
-        )
+        channel.exchange_declare(exchange="order.fanout", exchange_type="fanout", durable=True)
         event_data = {
             "order_id": order["id"],
             "product_id": order["product_id"],
@@ -94,9 +86,7 @@ def create_order(req: OrderRequest):
         print(f"[Order Service] Событие отправлено в RabbitMQ: {event_data}")
     except Exception as e:
         print(f"[Order Service] Ошибка подключения к RabbitMQ: {e}")
-        raise HTTPException(
-            status_code=500, detail="Не удалось опубликовать событие заказа"
-        ) from e
+        raise HTTPException(status_code=500, detail="Не удалось опубликовать событие заказа") from e
 
     return order
 
