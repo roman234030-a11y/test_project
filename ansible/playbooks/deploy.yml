@@ -1,0 +1,42 @@
+---
+- name: Развёртывание RabbitMQ Shop через Docker Compose (IaC)
+  hosts: webservers
+  become: yes
+  gather_facts: yes
+
+  vars:
+    project_dir: "/home/admini/test_project"
+
+  tasks:
+    - name: Проверить, что Docker установлен
+      command: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Проверить, что Docker Compose доступен
+      command: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Поднять стек через docker compose
+      community.docker.docker_compose_v2:
+        project_src: "{{ project_dir }}"
+        state: present
+        pull: never
+      register: compose_result
+
+    - name: Дождаться health gateway
+      uri:
+        url: http://localhost:8000/health
+        status_code: 200
+      retries: 10
+      delay: 3
+
+    - name: Проверить product service
+      uri:
+        url: http://localhost:8001/products
+        status_code: 200
+
+    - name: Вывод результата
+      debug:
+        msg: "Стек RabbitMQ Shop развёрнут и отвечает"
